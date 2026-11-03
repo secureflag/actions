@@ -35,48 +35,48 @@ jobs:
           # AI Provider - choose ONE of the following options:
           # Option 1 - Anthropic:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          # ANTHROPIC_MODEL: claude-sonnet-4-20250514  # optional
+          # ANTHROPIC_MODEL: claude-sonnet-5-5  # optional
           # Option 2 - OpenAI:
           # OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          # OPENAI_MODEL: gpt-4o  # optional
+          # OPENAI_MODEL: gpt-5.5  # optional
           # Option 3 - Azure OpenAI:
           # AZURE_OPENAI_KEY: ${{ secrets.AZURE_OPENAI_KEY }}
           # AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
           # AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
-          # AZURE_OPENAI_API_VERSION: 2024-02-15-preview  # optional
+          # AZURE_OPENAI_API_VERSION: 2024-12-01-preview  # optional
           # Option 4 - Gemini:
           # GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          # GEMINI_MODEL: gemini-2.5-flash  # optional
+          # GEMINI_MODEL: gemini-3.8-flash  # optional
 ```
 
 #### Required Variables
 
 - `SECUREFLAG_API_KEY`: SecureFlag API key for authentication.
-- `SECUREFLAG_MODEL_UUID`: SecureFlag model UUID identifying the target threat model.
+- `SECUREFLAG_MODEL_UUID`: UUID of the ThreatCanvas model to maintain. Each run updates that model incrementally: the existing model is fetched first and only nodes that the code changes clearly add or remove are changed, so re-running on unchanged code leaves the model as it is. The run log states in one line whether the model was changed and why.
 
 #### AI Provider Variables (choose one)
 
 **Option 1 - Anthropic:**
 - `ANTHROPIC_API_KEY`: Anthropic API key.
-- `ANTHROPIC_MODEL`: (Optional) Model name. Default: `claude-sonnet-4-20250514`
+- `ANTHROPIC_MODEL`: (Optional) Model name. Default: `claude-sonnet-5-5`
 
 **Option 2 - OpenAI:**
 - `OPENAI_API_KEY`: OpenAI API key.
-- `OPENAI_MODEL`: (Optional) Model name. Default: `gpt-4o`
+- `OPENAI_MODEL`: (Optional) Model name. Default: `gpt-5.5`
 
 **Option 3 - Azure OpenAI:**
 - `AZURE_OPENAI_KEY`: Azure OpenAI API key.
 - `AZURE_OPENAI_ENDPOINT`: Azure endpoint URL (e.g., `https://your-resource.openai.azure.com/`)
 - `AZURE_OPENAI_DEPLOYMENT`: Azure deployment name.
-- `AZURE_OPENAI_API_VERSION`: (Optional) API version. Default: `2024-02-15-preview`
+- `AZURE_OPENAI_API_VERSION`: (Optional) API version. The provider default is used when unset.
 
 **Option 4 - Gemini:**
 - `GEMINI_API_KEY`: Google Gemini API key.
-- `GEMINI_MODEL`: (Optional) Model name. Default: `gemini-2.5-flash`
+- `GEMINI_MODEL`: (Optional) Model name. Default: `gemini-3.8-flash`
 
 #### Optional Variables
 
-- `SECUREFLAG_COMMANDS`: Commands to run. Defaults to `model-repo`.
+- `SECUREFLAG_COMMANDS`: Comma-separated commands to run: `threatcanvas` (default), `sdlc-metrics`, `health-check`.
 - `SECUREFLAG_REPO_PATH`: Restrict analysis to a specific directory within the repository.
 - `SECUREFLAG_COMPONENT_LIMIT`: Hinted number of nodes in ThreatCanvas diagrams.
 

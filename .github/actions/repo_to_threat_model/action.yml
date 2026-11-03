@@ -9,12 +9,12 @@ inputs:
     description: SecureFlag API key
     required: true
   SECUREFLAG_MODEL_UUID:
-    description: SecureFlag model UUID
+    description: Existing ThreatCanvas model UUID; each run updates it incrementally instead of creating a new model
     required: true
   SECUREFLAG_COMMANDS:
-    description: Commands to run
+    description: 'Comma-separated commands to run: threatcanvas, sdlc-metrics, health-check'
     required: false
-    default: model-repo
+    default: threatcanvas
   SECUREFLAG_REPO_PATH:
     description: Restrict analysis to a specific directory
     required: false
@@ -26,14 +26,14 @@ inputs:
     description: Anthropic API key for AI features
     required: false
   ANTHROPIC_MODEL:
-    description: 'Anthropic model name (default: claude-sonnet-4-20250514)'
+    description: 'Anthropic model name (default: claude-sonnet-5-5)'
     required: false
   # AI Provider - Option 2: OpenAI
   OPENAI_API_KEY:
     description: OpenAI API key for AI features
     required: false
   OPENAI_MODEL:
-    description: 'OpenAI model name (default: gpt-4o)'
+    description: 'OpenAI model name (default: gpt-5.5)'
     required: false
   # AI Provider - Option 3: Azure OpenAI
   AZURE_OPENAI_KEY:
@@ -46,14 +46,14 @@ inputs:
     description: Azure OpenAI deployment name
     required: false
   AZURE_OPENAI_API_VERSION:
-    description: 'Azure OpenAI API version (default: 2024-02-15-preview)'
+    description: 'Azure OpenAI API version (optional; the provider default is used when unset)'
     required: false
   # AI Provider - Option 4: Gemini
   GEMINI_API_KEY:
     description: Google Gemini API key for AI features
     required: false
   GEMINI_MODEL:
-    description: 'Gemini model name (default: gemini-2.5-flash)'
+    description: 'Gemini model name (default: gemini-3.8-flash)'
     required: false
 
 runs:
