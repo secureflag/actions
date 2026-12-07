@@ -11,3 +11,5 @@ This is a collection of SecureFlag's GitHub Actions for integrating our hands-on
 - [`sarif_contextual_training`](https://github.com/secureflag/actions/blob/main/.github/actions/sarif_contextual_training/README.md): Augment Code Scanning Alerts by linking to relevant labs and articles from the SecureFlag Knowledge Base.
 
 - [`repo_to_threat_model`](https://github.com/secureflag/actions/blob/main/.github/actions/repo_to_threat_model/README.md): Analyze your codebase and generate threat models using SecureFlag's ThreatCanvas.
+
+- [`sdlc_metrics`](https://github.com/secureflag/actions/blob/main/.github/actions/sdlc_metrics/README.md): Send your repository's commit history to SecureFlag to measure how much of your code comes from security-trained developers.

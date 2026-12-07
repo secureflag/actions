@@ -1,0 +1,80 @@
+name: SecureFlag SDLC Metrics
+description: Send your repository's commit history to SecureFlag to measure how much of your code comes from security-trained developers.
+branding:
+  icon: bar-chart-2
+  color: blue
+
+inputs:
+  SECUREFLAG_API_KEY:
+    description: SecureFlag API token with the "Write SDLC data" scope
+    required: true
+  SECUREFLAG_REPOSITORY:
+    description: 'Repository identifier reported to SecureFlag (default: the workflow repository, owner/repo). Keep it the same on every run'
+    required: false
+  SECUREFLAG_BRANCH:
+    description: 'Branch whose commits are reported (default: the branch the workflow runs on; the default branch on tag-triggered runs). Keep it the same on every run'
+    required: false
+  SECUREFLAG_SINCE:
+    description: 'One-off backfill: report the commits since this date (e.g. 2026-01-01) instead of resuming from the last commit SecureFlag received'
+    required: false
+  SECUREFLAG_REPO_PATH:
+    description: Path of the repository relative to the workspace, when actions/checkout was given a path
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: Check the checkout and resolve the branch
+      id: prepare
+      shell: bash
+      env:
+        SF_BRANCH: ${{ inputs.SECUREFLAG_BRANCH }}
+        SF_REPO_PATH: ${{ inputs.SECUREFLAG_REPO_PATH }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        set -euo pipefail
+        fail() { echo "::error title=SecureFlag SDLC Metrics::$1"; exit 1; }
+
+        case "$SF_REPO_PATH" in
+          /*) fail "SECUREFLAG_REPO_PATH must be relative to the workspace (the path given to actions/checkout), not '$SF_REPO_PATH'." ;;
+        esac
+        repo="$GITHUB_WORKSPACE${SF_REPO_PATH:+/$SF_REPO_PATH}"
+
+        # SecureFlag resumes from the last commit it received. In a shallow
+        # clone that commit is missing, so only the newest commit would be seen
+        # and everything in between would be skipped without any error.
+        shallow=$(git -c safe.directory='*' -C "$repo" rev-parse --is-shallow-repository) \
+          || fail "Could not read the git checkout at '$repo'. Run actions/checkout with fetch-depth: 0 before this action."
+        if [ "$shallow" = true ]; then
+          fail "The checkout is shallow, so commits would be missed. Set fetch-depth: 0 on actions/checkout."
+        fi
+
+        # SecureFlag keeps the commits of each repository and branch apart, so
+        # the branch must name the same branch on every run.
+        branch="$SF_BRANCH"
+        if [ -z "$branch" ]; then
+          case "$GITHUB_EVENT_NAME" in
+            pull_request|pull_request_target|merge_group)
+              fail "SDLC metrics report the commits that landed on a branch: run this action on tags, on a schedule or on pushes to the default branch, not on $GITHUB_EVENT_NAME events (or set SECUREFLAG_BRANCH)." ;;
+          esac
+          # On a tag the workflow ref is the tag itself: report the default branch.
+          if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+            [ -n "$DEFAULT_BRANCH" ] \
+              || fail "Could not determine the repository's default branch on this tag-triggered run. Set SECUREFLAG_BRANCH."
+            branch="$DEFAULT_BRANCH"
+            echo "Tag-triggered run: reporting the commits of the default branch '$branch'"
+          fi
+        fi
+
+        echo "branch=$branch" >> "$GITHUB_OUTPUT"
+        echo "repo_path=${SF_REPO_PATH:+/github/workspace/$SF_REPO_PATH}" >> "$GITHUB_OUTPUT"
+
+    - name: Send commit metrics to SecureFlag
+      uses: docker://registry.gitlab.com/secureflag-community/sf-runner:latest
+      env:
+        SECUREFLAG_API_KEY: ${{ inputs.SECUREFLAG_API_KEY }}
+        SECUREFLAG_COMMANDS: sdlc-metrics
+        SECUREFLAG_REPOSITORY: ${{ inputs.SECUREFLAG_REPOSITORY }}
+        SECUREFLAG_BRANCH: ${{ steps.prepare.outputs.branch }}
+        SECUREFLAG_SINCE: ${{ inputs.SECUREFLAG_SINCE }}
+        SECUREFLAG_REPO_PATH: ${{ steps.prepare.outputs.repo_path }}
