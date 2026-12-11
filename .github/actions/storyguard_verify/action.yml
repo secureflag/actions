@@ -1,0 +1,125 @@
+name: SecureFlag StoryGuard Verify
+description: Verify your code against the security requirements of your StoryGuard stories and record a verdict for each one.
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  SECUREFLAG_API_KEY:
+    description: 'SecureFlag API token allowed to verify StoryGuard requirements (the storyguard:verify scope)'
+    required: true
+  SECUREFLAG_FAIL_ON_NOT_COMPLIANT:
+    description: 'Set to true to fail the step when a requirement is judged NOT_COMPLIANT (default: report only)'
+    required: false
+  SECUREFLAG_REPOSITORY_URL:
+    description: 'Repository URL attached to the stories in StoryGuard, when it differs from the URL of the workflow repository'
+    required: false
+  SECUREFLAG_VERIFICATION_TIMEOUT:
+    description: 'Seconds the verification may run (default: 2700)'
+    required: false
+  SECUREFLAG_REPO_PATH:
+    description: 'Directory to verify, relative to the workspace: the path given to actions/checkout, or a directory of the repository to restrict the verification to'
+    required: false
+  # AI Provider - Option 1: Anthropic
+  ANTHROPIC_API_KEY:
+    description: Anthropic API key for AI features
+    required: false
+  ANTHROPIC_MODEL:
+    description: 'Anthropic model name (default: claude-sonnet-5-5)'
+    required: false
+  # AI Provider - Option 2: OpenAI
+  OPENAI_API_KEY:
+    description: OpenAI API key for AI features
+    required: false
+  OPENAI_MODEL:
+    description: 'OpenAI model name (default: gpt-5.5)'
+    required: false
+  # AI Provider - Option 3: Azure OpenAI
+  AZURE_OPENAI_KEY:
+    description: Azure OpenAI API key
+    required: false
+  AZURE_OPENAI_ENDPOINT:
+    description: 'Azure OpenAI endpoint URL (e.g., https://your-resource.openai.azure.com/)'
+    required: false
+  AZURE_OPENAI_DEPLOYMENT:
+    description: Azure OpenAI deployment name
+    required: false
+  AZURE_OPENAI_API_VERSION:
+    description: 'Azure OpenAI API version (optional; the provider default is used when unset)'
+    required: false
+  # AI Provider - Option 4: Gemini
+  GEMINI_API_KEY:
+    description: Google Gemini API key for AI features
+    required: false
+  GEMINI_MODEL:
+    description: 'Gemini model name (default: gemini-3.8-flash)'
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: Check the event and the checkout
+      id: prepare
+      shell: bash
+      env:
+        SF_REPO_PATH: ${{ inputs.SECUREFLAG_REPO_PATH }}
+        PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        set -euo pipefail
+        title="SecureFlag StoryGuard Verify"
+        fail() { echo "::error title=$title::$1"; exit 1; }
+
+        # The verification is given the API keys and reads the code that is
+        # checked out. A pull request from a fork brings code from outside the
+        # repository, and GitHub does not pass secrets to it: it is not verified.
+        case "$GITHUB_EVENT_NAME" in
+          pull_request|pull_request_target)
+            if [ "$PR_HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+              echo "::notice title=$title::Pull requests from forks are not verified: nothing was sent to SecureFlag."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi ;;
+        esac
+
+        case "$SF_REPO_PATH" in
+          /*) fail "SECUREFLAG_REPO_PATH must be relative to the workspace, not '$SF_REPO_PATH'." ;;
+        esac
+        case "/$SF_REPO_PATH/" in
+          */../*) fail "SECUREFLAG_REPO_PATH must name a directory inside the workspace, not '$SF_REPO_PATH'." ;;
+        esac
+        repo="$GITHUB_WORKSPACE${SF_REPO_PATH:+/$SF_REPO_PATH}"
+
+        # The verdicts are recorded against the commit that is checked out.
+        head=$(git -c safe.directory='*' -C "$repo" rev-parse HEAD 2>/dev/null) \
+          || fail "Could not read a git checkout at '$repo'. Run actions/checkout before this action."
+
+        # By default actions/checkout takes the temporary merge commit of a
+        # pull request, which does not exist in the repository.
+        if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$PR_HEAD_SHA" ] && [ "$head" != "$PR_HEAD_SHA" ]; then
+          echo "::warning title=$title::The checkout is not the head commit of the pull request, so the verdicts are recorded against a commit that is not in the repository. Set 'ref' on actions/checkout to the head SHA of the pull request, as in the README of this action."
+        fi
+
+        echo "repo_path=${SF_REPO_PATH:+/github/workspace/$SF_REPO_PATH}" >> "$GITHUB_OUTPUT"
+
+    - name: Verify the requirements pending in StoryGuard
+      if: steps.prepare.outputs.skip != 'true'
+      uses: docker://registry.gitlab.com/secureflag-community/sf-runner:latest
+      env:
+        SECUREFLAG_API_KEY: ${{ inputs.SECUREFLAG_API_KEY }}
+        SECUREFLAG_COMMANDS: storyguard-verify
+        SECUREFLAG_FAIL_ON_NOT_COMPLIANT: ${{ inputs.SECUREFLAG_FAIL_ON_NOT_COMPLIANT }}
+        SECUREFLAG_REPOSITORY_URL: ${{ inputs.SECUREFLAG_REPOSITORY_URL }}
+        SECUREFLAG_VERIFICATION_TIMEOUT: ${{ inputs.SECUREFLAG_VERIFICATION_TIMEOUT }}
+        SECUREFLAG_REPO_PATH: ${{ steps.prepare.outputs.repo_path }}
+        # AI Provider variables (configure one)
+        ANTHROPIC_API_KEY: ${{ inputs.ANTHROPIC_API_KEY }}
+        ANTHROPIC_MODEL: ${{ inputs.ANTHROPIC_MODEL }}
+        OPENAI_API_KEY: ${{ inputs.OPENAI_API_KEY }}
+        OPENAI_MODEL: ${{ inputs.OPENAI_MODEL }}
+        AZURE_OPENAI_KEY: ${{ inputs.AZURE_OPENAI_KEY }}
+        AZURE_OPENAI_ENDPOINT: ${{ inputs.AZURE_OPENAI_ENDPOINT }}
+        AZURE_OPENAI_DEPLOYMENT: ${{ inputs.AZURE_OPENAI_DEPLOYMENT }}
+        AZURE_OPENAI_API_VERSION: ${{ inputs.AZURE_OPENAI_API_VERSION }}
+        GEMINI_API_KEY: ${{ inputs.GEMINI_API_KEY }}
+        GEMINI_MODEL: ${{ inputs.GEMINI_MODEL }}

@@ -13,3 +13,5 @@ This is a collection of SecureFlag's GitHub Actions for integrating our hands-on
 - [`repo_to_threat_model`](https://github.com/secureflag/actions/blob/main/.github/actions/repo_to_threat_model/README.md): Analyze your codebase and generate threat models using SecureFlag's ThreatCanvas.
 
 - [`sdlc_metrics`](https://github.com/secureflag/actions/blob/main/.github/actions/sdlc_metrics/README.md): Send your repository's commit history to SecureFlag to measure how much of your code comes from security-trained developers.
+
+- [`storyguard_verify`](https://github.com/secureflag/actions/blob/main/.github/actions/storyguard_verify/README.md): Verify your code against the security requirements of your StoryGuard stories and record a verdict for each one.
