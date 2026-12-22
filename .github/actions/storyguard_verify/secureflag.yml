@@ -1,0 +1,73 @@
+# .github/actions/storyguard_verify/secureflag.yml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/secureflag/actions/main/schema/secureflag-action.schema.json
+schema: 1
+inputs:                                   # so that workflows added in an adapted copy share them
+  ai_provider:                            # not an action input: a choice in the form
+    type: one-of
+    label: AI provider
+    shared: ai-provider                   # one provider with the threat model, whose secrets have the same names
+    default: anthropic
+    options:
+      anthropic:
+        label: Anthropic
+        inputs:
+          ANTHROPIC_API_KEY: { type: secret, required: true }
+          ANTHROPIC_MODEL:   { type: string, advanced: true }
+      openai:
+        label: OpenAI
+        inputs:
+          OPENAI_API_KEY: { type: secret, required: true }
+          OPENAI_MODEL:   { type: string, advanced: true }
+      azure:
+        label: Azure OpenAI
+        inputs:
+          AZURE_OPENAI_KEY:         { type: secret, required: true }
+          AZURE_OPENAI_ENDPOINT:    { type: secret, required: true }   # a secret in the action's README
+          AZURE_OPENAI_DEPLOYMENT:  { type: secret, required: true }
+          AZURE_OPENAI_API_VERSION: { type: string, advanced: true }
+      gemini:
+        label: Google Gemini
+        inputs:
+          GEMINI_API_KEY: { type: secret, required: true }
+          GEMINI_MODEL:   { type: string, advanced: true }
+  SECUREFLAG_REPO_PATH:
+    type: path
+    advanced: true
+    help: >-
+      A directory of the repository to restrict the verification to: a requirement that depends
+      on code outside it comes back NOT_VERIFIABLE. Leave it empty to verify the whole repository.
+workflows:
+  - id: storyguard-verify                 # the id the catalog already gives this action without the file
+    name: StoryGuard verification
+    description: Verify the code against the security requirements of the StoryGuard stories linked to the repository, and record a verdict for each requirement in StoryGuard. The code is sent to the chosen AI provider; the verdicts, with the code snippets they cite as evidence, and the repository URL, commit and branch are sent to SecureFlag.
+    category: Security requirements
+    install: { mode: file, job: storyguard-verify, checkout: true }   # the job of the action's README
+    triggers:                             # no pull_request: the checkout would take its merge commit, which is not in the repository
+      allowed: [push-branches, push-default, push-tags, schedule, workflow_dispatch]
+      default: [push-branches, workflow_dispatch]
+    permissions: { contents: read }       # the action calls no GitHub API
+    inputs:
+      SECUREFLAG_API_KEY:
+        type: secureflag-token
+        name: SECUREFLAG_STORYGUARD_KEY
+        help: A SecureFlag API token with only the storyguard:verify scope, which lets it verify StoryGuard requirements.
+      SECUREFLAG_FAIL_ON_NOT_COMPLIANT:
+        type: choice                      # writes "true" or nothing: the action stops on a value it doesn't know
+        label: When a requirement is not compliant
+        help: >-
+          The action's default only reports the verdicts, in the job log and in StoryGuard. Fail
+          the check also fails the storyguard-verify check when a requirement is judged
+          NOT_COMPLIANT; NOT_VERIFIABLE never fails it. Verdicts come from an AI model and can
+          differ between runs.
+        options:
+          "true": Fail the check
+      SECUREFLAG_REPOSITORY_URL:
+        type: url
+        advanced: true
+        help: >-
+          The repository URL attached to the stories in StoryGuard, when it differs from the URL
+          of this repository. Leave it empty to use this repository's URL.
+      SECUREFLAG_VERIFICATION_TIMEOUT:
+        type: number
+        advanced: true
+        help: Seconds the verification may run. Leave it empty for 2700, which is 45 minutes.

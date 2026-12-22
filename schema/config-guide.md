@@ -214,13 +214,14 @@ ANTHROPIC_API_KEY: { type: secret, required: true }                      # secre
 gh_token: { type: github-token, default: secret, name: ADVISORY_TOKEN }  # secrets.ADVISORY_TOKEN, when a secret is chosen
 ```
 
-**`secureflag-token`**: SecureFlag API tokens have permissions, such as Read training. Give each workflow a token with only the permissions it needs: write them in `help`, which the form shows, and give each set of permissions its own secret `name`. Workflows with the same name share the token. The files of `secureflag/actions` use three:
+**`secureflag-token`**: SecureFlag API tokens have permissions, such as Read training. Give each workflow a token with only the permissions it needs: write them in `help`, which the form shows, and give each set of permissions its own secret `name`. Workflows with the same name share the token. The files of `secureflag/actions` use four:
 
 | Secret | Permissions | Workflows |
 |---|---|---|
 | `SECUREFLAG_TRAINING_KEY` | Read training | the pull request gates |
 | `SECUREFLAG_API_KEY` | Write threat models, Read threat models | the threat model |
 | `SECUREFLAG_SDLC_KEY` | Write SDLC data | the SDLC metrics |
+| `SECUREFLAG_STORYGUARD_KEY` | `storyguard:verify` | the StoryGuard verification |
 
 Always set `name`: without it, the token goes into `SECUREFLAG_API_KEY`, the threat model's secret, and a workflow given a token without the right permissions may fail without saying so.
 
