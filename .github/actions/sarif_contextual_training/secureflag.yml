@@ -1,0 +1,14 @@
+# .github/actions/sarif_contextual_training/secureflag.yml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/secureflag/actions/main/schema/secureflag-action.schema.json
+schema: 1
+workflows:
+  - id: sarif-training
+    name: Training links in code scanning
+    description: Add SecureFlag training links to code scanning alerts. Only rule data is sent to SecureFlag, never code.
+    category: Code scanning
+    install:
+      mode: step                    # it adds the links to the SARIF that CodeQL writes in the same job
+      target: codeql
+      sarif-input: sarif_path       # the input that receives the SARIF folder written by analyze
+      continue-on-error: true       # results are uploaded even if the knowledge base does not answer
+      when-missing: new-codeql      # repositories without code scanning get it, with the links

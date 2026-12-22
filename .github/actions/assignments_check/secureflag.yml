@@ -1,0 +1,48 @@
+# .github/actions/assignments_check/secureflag.yml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/secureflag/actions/main/schema/secureflag-action.schema.json
+schema: 1
+workflows:
+  - id: assignments-gate
+    name: Assignments gate
+    description: Block pull requests from contributors with incomplete SecureFlag assignments. The author's email is sent to SecureFlag.
+    category: Pull request gates
+    conflicts: [assignments-gate-label]     # the same gate with a label: one or the other
+    install:
+      mode: file
+      job: assignments-check                # the check to make required, as in the action's README
+      checkout: false                       # the action checks out the code itself
+    triggers:
+      allowed: [push-branches, workflow_dispatch]
+      default: [push-branches]
+    permissions:
+      contents: read
+      pull-requests: write                  # the comment on the pull request
+    inputs:
+      api_token:
+        type: secureflag-token
+        name: SECUREFLAG_TRAINING_KEY
+        help: A SecureFlag API token with only the Read training permission.
+      gh_token:
+        type: github-token
+        default: github
+        name: ASSIGNMENTS_TOKEN
+        help: >-
+          A token that can read the pull request and its commits and comment on it: a classic
+          token with repo (public_repo is enough only on public repositories). The workflow's
+          own token is enough for this check.
+      target_repo: { type: auto, value: "${{ github.repository }}" }
+      assignment_check_type:
+        type: choice
+        label: Block the pull request when the author has
+        required: true                      # the action's default is already among the options
+        default: completed_pending
+        options:
+          completed_pending: Pending assignments
+          completed_initial: Incomplete initial assignments
+          not_expired: Expired assignments
+      api_endpoint:
+        type: url
+        advanced: true
+        help: >-
+          The full URL of the SecureFlag endpoint, path included. Leave it empty for
+          https://api.secureflag.com/rest/management/v2/users/hasCompletedTraining.

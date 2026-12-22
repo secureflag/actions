@@ -1,0 +1,435 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/secureflag/actions/main/schema/secureflag-action.schema.json",
+  "title": "SecureFlag action configuration",
+  "description": "How the SecureFlag GitHub App installs the action in this folder: the workflows it offers and the fields of their install form. The file is secureflag.yml, next to action.yml. Guide: https://github.com/secureflag/actions/blob/main/schema/config-guide.md",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "workflows"],
+  "properties": {
+    "schema": {
+      "description": "Version of this format. Always 1.",
+      "const": 1
+    },
+    "inputs": {
+      "description": "Fields shared by every workflow in this file. A workflow can add fields or replace one with the same key.",
+      "$ref": "#/$defs/inputs"
+    },
+    "workflows": {
+      "description": "The workflows that the app can install from this action, one per entry.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/workflow" }
+    }
+  },
+  "$defs": {
+    "workflow": {
+      "description": "One installable workflow. The install mode decides its other fields.",
+      "if": {
+        "required": ["install"],
+        "properties": { "install": { "required": ["mode"], "properties": { "mode": { "const": "step" } } } }
+      },
+      "then": { "$ref": "#/$defs/stepWorkflow" },
+      "else": { "$ref": "#/$defs/fileWorkflow" }
+    },
+    "fileWorkflow": {
+      "description": "A workflow installed as its own file, .github/workflows/secureflag-<id>.yml.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "category", "install", "triggers"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/description" },
+        "category": { "$ref": "#/$defs/category" },
+        "conflicts": { "$ref": "#/$defs/conflicts" },
+        "install": { "$ref": "#/$defs/fileInstall" },
+        "triggers": { "$ref": "#/$defs/triggers" },
+        "permissions": { "$ref": "#/$defs/permissions" },
+        "inputs": { "$ref": "#/$defs/inputs" }
+      }
+    },
+    "stepWorkflow": {
+      "description": "A step added to a workflow that already exists, such as the CodeQL workflow. It uses the triggers and permissions of that workflow.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "category", "install"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/description" },
+        "category": { "$ref": "#/$defs/category" },
+        "conflicts": { "$ref": "#/$defs/conflicts" },
+        "install": { "$ref": "#/$defs/stepInstall" },
+        "inputs": { "$ref": "#/$defs/inputs" }
+      }
+    },
+    "id": {
+      "description": "Identifier of the workflow: lowercase letters, digits and hyphens. It names the installed file, so the same id in two sources means two alternatives of the same workflow.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 50
+    },
+    "name": {
+      "description": "Name shown in the catalog, such as \"Assignments gate\".",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "description": "What the workflow does, shown in the catalog. Say what data leaves the repository, if any.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "category": {
+      "description": "Catalog category, such as \"Pull request gates\".",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "conflicts": {
+      "description": "Ids of workflows that are alternatives to this one: they are never installed together on a repository.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
+    "fileInstall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "const": "file" },
+        "job": {
+          "description": "Id of the job in the installed workflow, which is also the name of the check to make required. Default: the workflow id.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+          "maxLength": 100
+        },
+        "checkout": {
+          "description": "Adds actions/checkout, pinned to a commit, before the action. true checks out the commit that started the workflow; full-history also fetches every earlier commit, branch and tag (fetch-depth: 0), for actions that read the git history. Default: false.",
+          "enum": [false, true, "full-history"]
+        },
+        "labels": {
+          "description": "Labels that the action expects to exist in the repository. The app creates the missing ones when it installs the workflow.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/label" }
+        }
+      }
+    },
+    "stepInstall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "target", "sarif-input"],
+      "properties": {
+        "mode": { "const": "step" },
+        "target": {
+          "description": "The workflow that receives the step. For now only codeql: the app knows how to find and edit a CodeQL workflow.",
+          "enum": ["codeql"]
+        },
+        "sarif-input": {
+          "description": "The action input that receives the folder of the SARIF files written by the CodeQL analyze step.",
+          "$ref": "#/$defs/inputName"
+        },
+        "continue-on-error": {
+          "description": "true lets the workflow go on when the step fails. Default: false.",
+          "type": "boolean"
+        },
+        "when-missing": {
+          "description": "What to do in a repository without a CodeQL workflow. new-codeql installs one; without this field the repository is skipped.",
+          "enum": ["new-codeql"]
+        }
+      }
+    },
+    "label": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "color": { "description": "Hex color without #, such as FFA500.", "type": "string", "pattern": "^[0-9A-Fa-f]{6}$" },
+        "description": { "type": "string", "maxLength": 100 }
+      }
+    },
+    "triggers": {
+      "description": "When the installed workflow runs. The person installing chooses among the allowed triggers; the default ones are preselected.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "default"],
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/trigger" }
+        },
+        "default": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/trigger" }
+        }
+      }
+    },
+    "trigger": {
+      "description": "push-branches: pushes to every branch except the default one. push-default: pushes to the default branch. push-tags: pushed tags matching a pattern. pull_request: pull requests to the default branch. schedule: at a set time (UTC). workflow_dispatch: started by hand.",
+      "enum": ["push-branches", "push-default", "push-tags", "pull_request", "schedule", "workflow_dispatch"]
+    },
+    "permissions": {
+      "description": "Permissions of the GITHUB_TOKEN, written as they are into the installed workflow. Default: contents: read.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actions": { "$ref": "#/$defs/access" },
+        "artifact-metadata": { "$ref": "#/$defs/access" },
+        "attestations": { "$ref": "#/$defs/access" },
+        "checks": { "$ref": "#/$defs/access" },
+        "code-quality": { "$ref": "#/$defs/access" },
+        "contents": { "$ref": "#/$defs/access" },
+        "copilot-requests": { "enum": ["write", "none"] },
+        "deployments": { "$ref": "#/$defs/access" },
+        "discussions": { "$ref": "#/$defs/access" },
+        "id-token": { "enum": ["write", "none"] },
+        "issues": { "$ref": "#/$defs/access" },
+        "models": { "enum": ["read", "none"] },
+        "packages": { "$ref": "#/$defs/access" },
+        "pages": { "$ref": "#/$defs/access" },
+        "pull-requests": { "$ref": "#/$defs/access" },
+        "repository-projects": { "$ref": "#/$defs/access" },
+        "security-events": { "$ref": "#/$defs/access" },
+        "statuses": { "$ref": "#/$defs/access" },
+        "vulnerability-alerts": { "enum": ["read", "none"] }
+      }
+    },
+    "access": { "enum": ["read", "write", "none"] },
+    "inputs": {
+      "description": "Form fields, keyed by the name of an action input. The key of a one-of field is not an input: the inputs are in its options.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/inputName" },
+      "additionalProperties": { "$ref": "#/$defs/field" }
+    },
+    "inputName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+      "maxLength": 100
+    },
+    "field": {
+      "description": "A form field. Its type decides the other fields it takes.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "string", "url", "path", "number", "boolean", "choice", "text",
+            "secret", "variable", "secureflag-token", "github-token", "threatcanvas-model",
+            "auto", "one-of"
+          ]
+        }
+      },
+      "allOf": [
+        { "if": { "$ref": "#/$defs/isText" }, "then": { "$ref": "#/$defs/textField" } },
+        { "if": { "$ref": "#/$defs/isNumber" }, "then": { "$ref": "#/$defs/numberField" } },
+        { "if": { "$ref": "#/$defs/isBoolean" }, "then": { "$ref": "#/$defs/booleanField" } },
+        { "if": { "$ref": "#/$defs/isChoice" }, "then": { "$ref": "#/$defs/choiceField" } },
+        { "if": { "$ref": "#/$defs/isSecret" }, "then": { "$ref": "#/$defs/secretField" } },
+        { "if": { "$ref": "#/$defs/isVariable" }, "then": { "$ref": "#/$defs/variableField" } },
+        { "if": { "$ref": "#/$defs/isGitHubToken" }, "then": { "$ref": "#/$defs/githubTokenField" } },
+        { "if": { "$ref": "#/$defs/isAuto" }, "then": { "$ref": "#/$defs/autoField" } },
+        { "if": { "$ref": "#/$defs/isOneOf" }, "then": { "$ref": "#/$defs/oneOfField" } }
+      ]
+    },
+    "isText": { "required": ["type"], "properties": { "type": { "enum": ["string", "url", "path", "text"] } } },
+    "isNumber": { "required": ["type"], "properties": { "type": { "const": "number" } } },
+    "isBoolean": { "required": ["type"], "properties": { "type": { "const": "boolean" } } },
+    "isChoice": { "required": ["type"], "properties": { "type": { "const": "choice" } } },
+    "isSecret": { "required": ["type"], "properties": { "type": { "enum": ["secret", "secureflag-token", "threatcanvas-model"] } } },
+    "isVariable": { "required": ["type"], "properties": { "type": { "const": "variable" } } },
+    "isGitHubToken": { "required": ["type"], "properties": { "type": { "const": "github-token" } } },
+    "isAuto": { "required": ["type"], "properties": { "type": { "const": "auto" } } },
+    "isOneOf": { "required": ["type"], "properties": { "type": { "const": "one-of" } } },
+    "fieldLabel": {
+      "description": "Label of the field in the form. Default: the input name.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "fieldHelp": {
+      "description": "Help text under the field. Default: the input description from action.yml.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "fieldRequired": {
+      "description": "Whether the form requires a value. Default: required in action.yml and without a default there.",
+      "type": "boolean"
+    },
+    "fieldAdvanced": {
+      "description": "true puts the field in a closed Advanced section.",
+      "type": "boolean"
+    },
+    "fieldShared": {
+      "description": "Fields of different workflows with the same shared key take one value, asked once.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 50
+    },
+    "secretName": {
+      "description": "Name of the secret or variable: uppercase letters, digits and _, not starting with a digit or GITHUB_. Default: the input name in uppercase; for secureflag-token, SECUREFLAG_API_KEY. Fields with the same secret name share one secret, asked once: give each set of SecureFlag token permissions its own name.",
+      "type": "string",
+      "pattern": "^(?!GITHUB_)[A-Z_][A-Z0-9_]*$",
+      "maxLength": 100
+    },
+    "literalDefault": {
+      "description": "Value proposed in the form. Never ${{ }}: expressions belong to the auto type.",
+      "type": "string",
+      "maxLength": 1000
+    },
+    "textField": {
+      "description": "string: one line. url: an https address. path: a path inside the repository. text: free text, for what the other types don't describe.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "required": { "$ref": "#/$defs/fieldRequired" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "default": { "$ref": "#/$defs/literalDefault" }
+      }
+    },
+    "numberField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "required": { "$ref": "#/$defs/fieldRequired" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "default": { "type": "number" }
+      }
+    },
+    "booleanField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "required": { "$ref": "#/$defs/fieldRequired" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "default": { "type": "boolean" }
+      }
+    },
+    "choiceField": {
+      "description": "One value from a list. options maps each value written into the workflow to its label in the form.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["options"],
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "required": { "$ref": "#/$defs/fieldRequired" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "default": { "description": "One of the option values.", "type": "string" },
+        "options": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "minLength": 1, "maxLength": 100 },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 100 }
+        }
+      }
+    },
+    "secretField": {
+      "description": "secret: a secret of the repository or the organization. secureflag-token: a SecureFlag API token with only the permissions the workflow needs, written in help; asked once per secret name. threatcanvas-model: the UUID of a ThreatCanvas model, one per repository, stored as a variable.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "required": { "$ref": "#/$defs/fieldRequired" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "name": { "$ref": "#/$defs/secretName" }
+      }
+    },
+    "variableField": {
+      "description": "A non-sensitive value stored as a variable of the repository, or a variable of the organization that already reaches it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "required": { "$ref": "#/$defs/fieldRequired" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "name": { "$ref": "#/$defs/secretName" },
+        "default": { "$ref": "#/$defs/literalDefault" }
+      }
+    },
+    "githubTokenField": {
+      "description": "The workflow's GITHUB_TOKEN, with the permissions of this file, or a token stored as a secret when the built-in one is not enough.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "required": { "$ref": "#/$defs/fieldRequired" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "name": { "$ref": "#/$defs/secretName" },
+        "default": { "description": "github: the built-in GITHUB_TOKEN. secret: a token stored as a secret.", "enum": ["github", "secret"] }
+      }
+    },
+    "autoField": {
+      "description": "A value the form does not ask: fixed text, or one expression from an allowed list such as ${{ github.repository }}.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value"],
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "value": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "oneOfField": {
+      "description": "A choice between groups of fields, such as the AI provider. Only the fields of the chosen option are written into the workflow; the key of this field is not.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["options"],
+      "properties": {
+        "type": true,
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "advanced": { "$ref": "#/$defs/fieldAdvanced" },
+        "shared": { "$ref": "#/$defs/fieldShared" },
+        "default": { "description": "The key of one of the options.", "type": "string" },
+        "options": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 50 },
+          "additionalProperties": { "$ref": "#/$defs/option" }
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "inputs"],
+      "properties": {
+        "label": { "$ref": "#/$defs/fieldLabel" },
+        "help": { "$ref": "#/$defs/fieldHelp" },
+        "inputs": { "$ref": "#/$defs/inputs" }
+      }
+    }
+  }
+}

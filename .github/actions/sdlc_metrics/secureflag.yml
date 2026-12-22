@@ -1,0 +1,18 @@
+# .github/actions/sdlc_metrics/secureflag.yml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/secureflag/actions/main/schema/secureflag-action.schema.json
+schema: 1
+workflows:
+  - id: sdlc-metrics
+    name: SDLC metrics
+    description: Send the commits of the default branch to SecureFlag, to measure how much of the code comes from security-trained developers. For each commit only its hash, date, author email and the technologies it touched are sent, never code.
+    category: Metrics
+    install: { mode: file, job: sdlc-metrics, checkout: full-history }   # the action reads every commit
+    triggers:                             # never pull requests, nor pushes to every branch
+      allowed: [push-tags, push-default, schedule, workflow_dispatch]
+      default: [push-tags]
+    permissions: { contents: read }
+    inputs:                               # the other inputs keep the action's defaults
+      SECUREFLAG_API_KEY:
+        type: secureflag-token
+        name: SECUREFLAG_SDLC_KEY
+        help: A SecureFlag API token with only the Write SDLC data permission.

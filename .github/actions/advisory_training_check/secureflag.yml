@@ -1,0 +1,41 @@
+# .github/actions/advisory_training_check/secureflag.yml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/secureflag/actions/main/schema/secureflag-action.schema.json
+schema: 1
+workflows:
+  - id: advisory-training
+    name: Advisory training
+    description: Block pull requests that mention a security advisory of the repository when the author has not completed the related SecureFlag training. The advisory summary and the author's email are sent to SecureFlag.
+    category: Pull request gates
+    install:
+      mode: file
+      job: security-approval                # the check to make required, as in the action's README
+      checkout: false                       # the action checks out the code itself
+    triggers:
+      allowed: [push-branches, workflow_dispatch]
+      default: [push-branches]
+    permissions:
+      contents: read
+      pull-requests: write                  # the comment on the pull request
+    inputs:
+      api_token:
+        type: secureflag-token
+        name: SECUREFLAG_TRAINING_KEY
+        help: A SecureFlag API token with only the Read training permission.
+      gh_token:
+        type: github-token
+        default: secret                     # the workflow's own token can't read draft advisories
+        name: ADVISORY_TOKEN
+        help: >-
+          A token that can read the repository's security advisories, pull requests and commits,
+          and comment on pull requests, such as a classic token with the repo scope. It must
+          belong to an administrator or security manager of the repository: advisories still in
+          draft, which a fix usually mentions, are readable only by them and by the advisory's
+          collaborators. The workflow's own token reads only the published advisories of public
+          repositories.
+      target_repo: { type: auto, value: "${{ github.repository }}" }
+      api_endpoint:
+        type: url
+        advanced: true
+        help: >-
+          The full URL of the SecureFlag endpoint, path included. Leave it empty for
+          https://api.secureflag.com/rest/management/v2/users/hasCompletedTraining.

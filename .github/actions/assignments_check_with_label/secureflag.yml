@@ -1,0 +1,53 @@
+# .github/actions/assignments_check_with_label/secureflag.yml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/secureflag/actions/main/schema/secureflag-action.schema.json
+schema: 1
+workflows:
+  - id: assignments-gate-label
+    name: Assignments gate with label
+    description: Block pull requests from contributors with incomplete SecureFlag assignments, and mark them with the "pending assignments" label. The author's email is sent to SecureFlag.
+    category: Pull request gates
+    conflicts: [assignments-gate]           # the same gate without the label: one or the other
+    install:
+      mode: file
+      job: assignments-check                # the check to make required, as in the action's README
+      checkout: false                       # the action checks out the code itself
+      labels:                               # the label the action puts on blocked pull requests
+        - name: pending assignments
+          color: FFA500
+          description: Pull requests with pending assignments
+    triggers:
+      allowed: [push-branches, workflow_dispatch]
+      default: [push-branches]
+    permissions:
+      contents: read
+      pull-requests: write                  # the comment and the label on the pull request
+    inputs:
+      api_token:
+        type: secureflag-token
+        name: SECUREFLAG_TRAINING_KEY
+        help: A SecureFlag API token with only the Read training permission.
+      gh_token:
+        type: github-token
+        default: secret                     # gh pr edit can fail with the workflow's own token (cli/cli#6274)
+        name: ASSIGNMENTS_LABEL_TOKEN
+        help: >-
+          A token that can read the pull request and its commits, comment on it and change its
+          labels: a classic token with repo (public_repo is enough only on public repositories)
+          and read:org. The workflow's own token can fail in gh pr edit, which the action uses
+          for the label (cli/cli#6274).
+      target_repo: { type: auto, value: "${{ github.repository }}" }
+      assignment_check_type:
+        type: choice
+        label: Block the pull request when the author has
+        required: true                      # the action's default is already among the options
+        default: completed_pending
+        options:
+          completed_pending: Pending assignments
+          completed_initial: Incomplete initial assignments
+          not_expired: Expired assignments
+      api_endpoint:
+        type: url
+        advanced: true
+        help: >-
+          The full URL of the SecureFlag endpoint, path included. Leave it empty for
+          https://api.secureflag.com/rest/management/v2/users/hasCompletedTraining.
