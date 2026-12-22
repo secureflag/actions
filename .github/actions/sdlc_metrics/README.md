@@ -22,7 +22,7 @@ Source code, diffs, file names and commit messages are never sent: the repositor
 
 ### Create an API token
 
-An organization admin creates the token in the SecureFlag Management Portal, under **Settings** > **API Access Tokens**: create a token with the **Write SDLC data** scope and copy it right away, as it is shown only once. Store it as a GitHub secret named `SECUREFLAG_API_KEY`.
+An organization admin creates the token in the SecureFlag Management Portal, under **Settings** > **API Access Tokens**: create a token with the **Write SDLC data** scope and copy it right away, as it is shown only once. Store it as a GitHub secret named `SECUREFLAG_SDLC_KEY`. A name of its own keeps it apart from the tokens of other SecureFlag workflows, which have other scopes: the threat model's, for example, is stored as `SECUREFLAG_API_KEY`.
 
 ### Add the following snippet to your workflow file
 (e.g., `.github/workflows/secureflag-sdlc-metrics.yml`)
@@ -52,12 +52,12 @@ jobs:
           fetch-depth: 0
       - uses: secureflag/actions/.github/actions/sdlc_metrics@main
         with:
-          SECUREFLAG_API_KEY: ${{ secrets.SECUREFLAG_API_KEY }}
+          SECUREFLAG_API_KEY: ${{ secrets.SECUREFLAG_SDLC_KEY }}
 ```
 
 #### Required Variables
 
-- `SECUREFLAG_API_KEY`: SecureFlag API token with the **Write SDLC data** scope.
+- `SECUREFLAG_API_KEY`: SecureFlag API token with the **Write SDLC data** scope, from the secret `SECUREFLAG_SDLC_KEY`.
 
 #### Optional Variables
 

@@ -27,7 +27,7 @@ The action verifies the stories that are linked to this repository in StoryGuard
 
 ### Create an API token
 
-Create a SecureFlag API token that is allowed to verify StoryGuard requirements (the `storyguard:verify` scope) and store it as a GitHub secret named `SECUREFLAG_API_KEY`. A token limited to that scope is recommended.
+Create a SecureFlag API token that is allowed to verify StoryGuard requirements (the `storyguard:verify` scope) and store it as a GitHub secret named `SECUREFLAG_STORYGUARD_KEY`. A token limited to that scope is recommended. A name of its own keeps it apart from the tokens of other SecureFlag workflows, which have other scopes: the threat model's, for example, is stored as `SECUREFLAG_API_KEY`.
 
 ### Add the following snippet to your workflow file
 (e.g., `.github/workflows/secureflag-storyguard-verify.yml`)
@@ -62,7 +62,7 @@ jobs:
         # Report only: the step never blocks the pull request
         continue-on-error: true
         with:
-          SECUREFLAG_API_KEY: ${{ secrets.SECUREFLAG_API_KEY }}
+          SECUREFLAG_API_KEY: ${{ secrets.SECUREFLAG_STORYGUARD_KEY }}
           # AI Provider - choose ONE of the following options:
           # Option 1 - Anthropic:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -82,7 +82,7 @@ jobs:
 
 #### Required Variables
 
-- `SECUREFLAG_API_KEY`: SecureFlag API token allowed to verify StoryGuard requirements (the `storyguard:verify` scope).
+- `SECUREFLAG_API_KEY`: SecureFlag API token allowed to verify StoryGuard requirements (the `storyguard:verify` scope), from the secret `SECUREFLAG_STORYGUARD_KEY`.
 
 #### AI Provider Variables (choose one)
 
